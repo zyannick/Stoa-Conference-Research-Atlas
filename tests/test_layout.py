@@ -180,7 +180,7 @@ class SemanticPipelineIntegrationTests(unittest.TestCase):
         self.assertEqual(len(clusters), 1)
         self.assertEqual(clusters[0]["label"], "Reasoning · Gaussian Splatting")
 
-        paper = repo.get_paper("NIPS-1")
+        paper = repo.get_paper("NeurIPS-1001")
         self.assertIsNotNone(paper)
         assert paper is not None
         self.assertEqual(paper["neighbor_mode"], "semantic")

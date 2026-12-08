@@ -21,7 +21,7 @@
       <button class="nav-link active" data-nav="overview">Overview</button>
       <button class="nav-link" data-nav="papers">Observatory</button>
       <button class="nav-link" data-nav="clusters">Clusters</button>
-      <button class="nav-link" data-nav="questions">Questions</button>
+      <button class="nav-link" data-nav="questions" id="navQuestions" hidden>Questions</button>
       <button class="nav-link" data-nav="about">About</button>
     </nav>
     <button class="header-action" id="headerExplore">Open Observatory <span aria-hidden="true">↗</span></button>
@@ -34,11 +34,11 @@
         <div class="hero-copy">
           <div class="eyebrow"><span class="eyebrow-line"></span> THE 2026 CROSS-CONFERENCE OBSERVATORY</div>
           <h1 id="heroTitle">Where four venues <em>collide.</em></h1>
-          <p class="hero-lede">Explore accepted papers from NeurIPS, ICLR, ICML, and CVPR in a unified neural UMAP galaxy. Discover cross-conference hotspots, inspect semantic neighbor constellations, and trace shared research questions.</p>
+          <p class="hero-lede">Explore accepted papers from NeurIPS, ICLR, ICML, and CVPR in a unified neural UMAP galaxy. Discover cross-conference hotspots, inspect semantic neighbor constellations, and compare official proceedings side by side.</p>
           <div class="hero-actions">
             <button class="button button-bright" id="heroExplore">Launch Observatory <span aria-hidden="true">↗</span></button>
             <button class="button button-outline" id="heroClusters">Browse micro-clusters <span aria-hidden="true">→</span></button>
-            <button class="button button-outline" id="heroQuestions">NeurIPS questions <span aria-hidden="true">→</span></button>
+            <button class="button button-outline" id="heroQuestions" hidden>Research questions <span aria-hidden="true">→</span></button>
           </div>
           <div class="hero-foot">
             <span class="live-dot"></span>
@@ -106,11 +106,11 @@
           </section>
         </div>
 
-        <section class="question-banner" aria-labelledby="spotlightTitle">
+        <section class="question-banner" id="questionBanner" aria-labelledby="spotlightTitle" hidden>
           <div class="question-banner-copy">
-            <p class="kicker">NEURIPS RESEARCH SYNTHESIS</p>
+            <p class="kicker">RESEARCH SYNTHESIS</p>
             <h3 id="spotlightTitle">What are the papers really asking?</h3>
-            <p>Explore <strong id="questionCount">—</strong> questions shared across NeurIPS papers, including checked claims, disagreements, and open gaps.</p>
+            <p>Explore <strong id="questionCount">—</strong> shared research questions across the indexed corpus.</p>
           </div>
           <button class="button button-bright" id="spotlightAction">Open question explorer <span aria-hidden="true">↗</span></button>
         </section>
@@ -288,10 +288,10 @@
       <div class="about-grid">
         <div class="about-card">
           <span>01 / SOURCES</span>
-          <h2>Real conference records</h2>
+          <h2>Official conference proceedings</h2>
           <p>
-            <strong>NeurIPS:</strong> the 2026 guide by Jay Alammar.
-            <strong>ICLR:</strong> official virtual conference feeds (deduplicated across oral/poster sessions).
+            <strong>NeurIPS:</strong> official virtual conference paper and abstract feeds (main, datasets &amp; benchmarks, and position paper tracks).
+            <strong>ICLR:</strong> official virtual conference paper and abstract feeds (deduplicated across oral/poster sessions).
             <strong>ICML:</strong> PMLR Volume 306 and its BibTeX bibliography.
             <strong>CVPR:</strong> official IEEE/CVF Open Access CVPR 2026 proceedings, PDFs, supplemental archives, arXiv links, abstracts, and BibTeX.
           </p>
@@ -315,9 +315,11 @@
         </div>
       </div>
       <div class="about-note">
-        <strong>Source note.</strong> The NeurIPS guide’s data has no reuse licence; treat it as personal local material and ask its creator before redistributing. Paper titles, abstracts, and proceedings metadata belong to their authors and publishers.
-        <a href="https://jalammar.github.io/neurips_2026/index.html" target="_blank" rel="noopener">Original NeurIPS guide ↗</a>
-        · <a href="https://openaccess.thecvf.com/CVPR2026?day=all" target="_blank" rel="noopener">CVF Open Access CVPR 2026 ↗</a>
+        <strong>Source note.</strong> All paper metadata, abstracts, and proceedings links are sourced from the official 2026 conference portals and belong to their respective authors and publishers:
+        <a href="https://neurips.cc/virtual/2026/papers.html" target="_blank" rel="noopener">NeurIPS 2026 ↗</a>
+        · <a href="https://iclr.cc/virtual/2026/papers.html" target="_blank" rel="noopener">ICLR 2026 ↗</a>
+        · <a href="https://proceedings.mlr.press/v306/" target="_blank" rel="noopener">ICML 2026 (PMLR v306) ↗</a>
+        · <a href="https://openaccess.thecvf.com/CVPR2026?day=all" target="_blank" rel="noopener">CVPR 2026 (CVF Open Access) ↗</a>
       </div>
     </section>
   </main>

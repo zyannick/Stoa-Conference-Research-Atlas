@@ -33,15 +33,19 @@ class SourceAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             get_adapters(["ECCV"])
 
-    def test_neurips_adapter_papers_and_questions(self) -> None:
+    def test_neurips_adapter_tracks_abstracts_and_oral_deduplication(self) -> None:
         adapter = NeurIPSAdapter()
         papers = list(adapter.iter_papers(self.seed_dir))
-        questions = list(adapter.iter_questions(self.seed_dir))
         self.assertEqual(len(papers), 2)
-        self.assertEqual(papers[0].openreview_url, "https://openreview.net/forum?id=abc123")
-        self.assertEqual(len(questions), 1)
-        self.assertEqual(questions[0].status, "verified")
-        self.assertEqual(questions[0].paper_ids, ("NIPS-1",))
+        first, second = papers
+        self.assertEqual(first.id, "NeurIPS-1001")
+        self.assertEqual(first.openreview_url, "https://openreview.net/forum?id=abc123")
+        self.assertEqual(first.url, "https://neurips.cc/virtual/2026/poster/1001")
+        self.assertIn("chain-of-thought", first.abstract.lower())
+        self.assertEqual(first.extra["track"], "Main Conference")
+        self.assertEqual(first.extra["pdf_url"], "https://openreview.net/pdf?id=abc123")
+        self.assertIn("Orals 1A Reasoning", str(first.extra["session"]))
+        self.assertEqual(second.extra["track"], "Evaluations & Datasets")
 
     def test_iclr_adapter_filters_main_conference_and_deduplicates_orals(self) -> None:
         papers = list(ICLRAdapter().iter_papers(self.seed_dir))

@@ -17,74 +17,63 @@ def write_sample_seeds(seed_dir: Path) -> None:
     """Populate seed_dir with valid compressed fixtures for NeurIPS, ICLR, ICML, and CVPR."""
     seed_dir.mkdir(parents=True, exist_ok=True)
 
-    # NeurIPS papers, questions, and answers
-    neurips_papers = [
-        {
-            "id": "NIPS-1",
-            "title": "Chain-of-Thought Scaling in Frontier Language Models",
-            "authors": ["Alice Chen", "Bob Patel"],
-            "summary": "Investigates reasoning accuracy under compute-optimal chain-of-thought budgets.",
-            "category": "Reasoning",
-            "neurips_url": "https://neurips.cc/virtual/2026/poster/1",
-            "openreview_id": "abc123",
-            "keywords": ["reasoning", "llm"],
-            "question_ids": ["Q1"],
-            "problem_statement": "How much test-time compute helps reasoning?",
-            "methodology": "Controlled scaling sweep.",
-            "results": "+14% on math benchmarks.",
-        },
-        {
-            "id": "NIPS-2",
-            "title": "=SUM(A1:A2) Formula Title Safety Check",
-            "authors": ["Dana Lin"],
-            "summary": "Auditing alignment and jailbreak robustness.",
-            "category": "Safety",
-            "neurips_url": "https://neurips.cc/virtual/2026/poster/2",
-        },
-    ]
-    _write_gz_text(
-        seed_dir / "neurips-papers.jsonl.gz",
-        "\n".join(json.dumps(p) for p in neurips_papers) + "\n",
-    )
-
-    neurips_questions = [
-        {
-            "id": "Q1",
-            "question": "Does test-time compute reliably improve reasoning?",
-            "label": "Test-time reasoning",
-            "category": "Reasoning",
-            "group": "LLMs",
-            "n_papers": 12,
-            "status": "verified",
-            "bottom_line": "Yes, on verifiable domains.",
-            "approaches": ["Majority voting", "Process reward models"],
-            "paper_ids": ["NIPS-1"],
-        }
-    ]
-    _write_gz_text(
-        seed_dir / "neurips-questions.jsonl.gz",
-        "\n".join(json.dumps(q) for q in neurips_questions) + "\n",
-    )
-
-    neurips_answers = [
-        {
-            "question_id": "Q1",
-            "answer": {
-                "convergence": [{"claim": "Scaling helps math reasoning", "supports": ["NIPS-1"]}],
-                "contested": [
-                    {
-                        "topic": "Open-ended tasks",
-                        "side_a": {"position": "Helps modestly"},
-                        "side_b": {"position": "Degrades diversity"},
-                    }
-                ],
-                "gaps": ["Long-horizon planning remains under-explored."],
+    # Official NeurIPS 2026 MiniConf papers & abstracts (main + Datasets track + 1 Oral duplicate + 1 journal event skipped)
+    neurips_payload = {
+        "results": [
+            {
+                "id": 1001,
+                "name": "Chain-of-Thought Scaling in Frontier Language Models",
+                "sourceurl": "https://openreview.net/group?id=NeurIPS.cc/2026/Conference",
+                "authors": [{"fullname": "Alice Chen"}, {"fullname": "Bob Patel"}],
+                "topic": "Reasoning",
+                "virtualsite_url": "/virtual/2026/poster/1001",
+                "paper_url": "https://openreview.net/forum?id=abc123",
+                "paper_pdf_url": "https://openreview.net/pdf?id=abc123",
+                "decision": "Accept (oral)",
+                "session": "Sydney Poster Session 1",
+                "keywords": ["reasoning", "llm"],
             },
-        }
-    ]
+            {
+                "id": 1002,
+                "name": "Chain-of-Thought Scaling in Frontier Language Models",
+                "sourceurl": "https://openreview.net/group?id=NeurIPS.cc/2026/Conference",
+                "authors": [{"fullname": "Alice Chen"}, {"fullname": "Bob Patel"}],
+                "topic": "Reasoning",
+                "virtualsite_url": "/virtual/2026/oral/1002",
+                "paper_url": "https://openreview.net/forum?id=abc123",
+                "decision": "Accept (oral)",
+                "session": "Orals 1A Reasoning",
+            },
+            {
+                "id": 1003,
+                "name": "=SUM(A1:A2) Formula Title Safety Check",
+                "sourceurl": "https://openreview.net/group?id=NeurIPS.cc/2026/Evaluations_and_Datasets_Track",
+                "authors": [{"fullname": "Dana Lin"}],
+                "topic": "Safety",
+                "virtualsite_url": "/virtual/2026/poster/1003",
+                "paper_url": "https://openreview.net/forum?id=def456",
+                "decision": "Accept (poster)",
+                "session": "Poster Session 2",
+            },
+            {
+                "id": 1004,
+                "name": "External Journal Track Poster Should Be Skipped",
+                "sourceurl": "journal-track/NeurIPS_2026-Posters_TMLR.xlsx",
+                "authors": [{"fullname": "External Author"}],
+                "virtualsite_url": "/virtual/2026/poster/1004",
+            },
+        ]
+    }
+    _write_gz_text(seed_dir / "neurips-papers.json.gz", json.dumps(neurips_payload))
     _write_gz_text(
-        seed_dir / "neurips-answers.jsonl.gz",
-        "\n".join(json.dumps(a) for a in neurips_answers) + "\n",
+        seed_dir / "neurips-abstracts.json.gz",
+        json.dumps(
+            {
+                "1001": "Investigates reasoning accuracy under compute-optimal chain-of-thought budgets.",
+                "1002": "Investigates reasoning accuracy under compute-optimal chain-of-thought budgets.",
+                "1003": "Auditing alignment and jailbreak robustness across frontier benchmarks.",
+            }
+        ),
     )
 
     # ICLR papers & abstracts (includes one workshop event that must be filtered out

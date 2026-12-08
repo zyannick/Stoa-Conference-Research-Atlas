@@ -22,6 +22,13 @@ export function renderMetaChrome(state, handlers) {
   $("#heroTotal").textContent = fmt(meta.total);
   $("#questionCount").textContent = fmt(meta.questions);
   $("#overviewClusterCount").textContent = fmt(meta.clusters || 0);
+
+  const hasQuestions = (meta.questions || 0) > 0;
+  for (const selector of ["#navQuestions", "#heroQuestions", "#questionBanner"]) {
+    const el = $(selector);
+    if (el) el.hidden = !hasQuestions;
+  }
+
   const venueWord = NUMBER_WORDS[venues.length] || String(venues.length);
   $("#heroVenueCount").textContent = `${venueWord} VENUES`;
   $("#footerVenues").textContent = venues.map((v) => v.key).join(" · ");
@@ -457,6 +464,7 @@ export function renderPaperDrawer(paper, state, handlers) {
         <span class="pill ${confClass(paper.conference)}">${esc(paper.conference)}</span>
         <span>${esc(paper.category)}</span>
         ${clusterBtn}
+        ${extra.track && extra.track !== "Main Conference" ? `<span>${esc(extra.track)}</span>` : ""}
         ${extra.decision ? `<span>${esc(extra.decision)}</span>` : ""}
         ${extra.pages ? `<span>pp. ${esc(extra.pages)}</span>` : ""}
       </div>

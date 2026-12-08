@@ -35,7 +35,7 @@ class PipelineAndRepositoryTests(unittest.TestCase):
             {"NeurIPS": 2, "ICLR": 1, "ICML": 1, "CVPR": 2},
         )
         self.assertEqual(self.report.total_papers, 6)
-        self.assertEqual(self.report.question_count, 1)
+        self.assertEqual(self.report.question_count, 0)
         self.assertTrue(self.db_path.exists())
 
     def test_meta_and_health_expose_dynamic_venue_registry(self) -> None:
@@ -60,21 +60,18 @@ class PipelineAndRepositoryTests(unittest.TestCase):
         self.assertEqual(safe_res["total"], 0)
 
     def test_paper_and_question_detail_lookups(self) -> None:
-        paper = self.repo.get_paper("NIPS-1")
+        paper = self.repo.get_paper("NeurIPS-1001")
         self.assertIsNotNone(paper)
         assert paper is not None
-        self.assertEqual(len(paper["questions"]), 1)
-        self.assertEqual(paper["questions"][0]["id"], "Q1")
+        self.assertEqual(paper["conference"], "NeurIPS")
+        self.assertIn("chain-of-thought", paper["abstract"].lower())
+        self.assertEqual(paper["extra"]["track"], "Main Conference")
 
         self.assertIsNone(self.repo.get_paper("DOES-NOT-EXIST"))
 
         q_res = self.repo.search_questions(QuestionQuery(q="test-time", status="verified"))
-        self.assertEqual(q_res["total"], 1)
-        q_detail = self.repo.get_question("Q1")
-        self.assertIsNotNone(q_detail)
-        assert q_detail is not None
-        self.assertEqual(q_detail["papers"][0]["id"], "NIPS-1")
-        self.assertEqual(len(q_detail["answer"]["convergence"]), 1)
+        self.assertEqual(q_res["total"], 0)
+        self.assertIsNone(self.repo.get_question("Q1"))
 
     def test_csv_export_neutralizes_formula_injection(self) -> None:
         self.assertEqual(sanitize_csv_cell("=SUM(A1:A2)"), "'=SUM(A1:A2)")

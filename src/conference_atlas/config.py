@@ -16,9 +16,9 @@ VENUES: tuple[VenueSpec, ...] = (
         color="#66c2ae",
         pill_bg="#d3eee9",
         pill_fg="#2d7065",
-        description="Research questions and paper summaries",
-        source_label="Jay Alammar's NeurIPS 2026 guide",
-        source_url="https://jalammar.github.io/neurips_2026/index.html",
+        description="Official virtual conference abstracts, topics & tracks",
+        source_label="Official NeurIPS 2026 virtual conference",
+        source_url="https://neurips.cc/virtual/2026/papers.html",
         sort_order=0,
     ),
     VenueSpec(

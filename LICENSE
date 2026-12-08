@@ -22,7 +22,6 @@ SOFTWARE.
 
 ---
 Data Provenance Notice:
-This license covers the source code in this repository only. Bundled conference
-metadata and snapshots belong to their respective authors, publishers, and
-curators (including IEEE/CVF, PMLR, ICLR, and Jay Alammar's NeurIPS 2026 guide).
-See README.md for source attribution and reuse restrictions.
+This license covers the source code in this repository only. Conference
+metadata and abstracts fetched locally belong to their respective authors and
+publishers (NeurIPS, ICLR, PMLR/ICML, and IEEE/CVF CVPR).

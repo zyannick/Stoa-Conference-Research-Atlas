@@ -4,12 +4,11 @@ A local-first, zero-runtime-dependency **Cross-Conference Research Observatory**
 
 ## Highlights
 
-- **Four flagship venues in one observatory:** NeurIPS 2026, ICLR 2026 (deduplicated across oral/poster sessions), ICML 2026 (PMLR v306), and CVPR 2026 (IEEE/CVF Open Access with PDFs, supplemental archives, arXiv links, abstracts, and BibTeX).
+- **Four flagship venues from official proceedings:** NeurIPS 2026 (`neurips.cc` — main, datasets & benchmarks, and position paper tracks), ICLR 2026 (`iclr.cc`), ICML 2026 (PMLR v306), and CVPR 2026 (IEEE/CVF Open Access with PDFs, supplemental archives, arXiv links, abstracts, and BibTeX).
 - **Zero third-party runtime dependencies:** The web server and query engine run on stock Python 3.11+ (`sqlite3`, `http.server`, `urllib.request`, `gzip`). No Node bundler, no external database server, no `curl` binary required.
 - **Interactive UMAP Observatory:** Cursor-anchored deep zoom (`0.65×`–`45×`), smooth animated camera framing, `32×32` spatial hash grid hover, dimmed constellation background context, **Venue / Area / Cluster** color modes, progressive clickable zoom labels, and glowing **semantic neighbor constellation arcs**.
 - **Unsupervised Cross-Conference Micro-Clusters:** Spherical `MiniBatchKMeans` + title c-TF-IDF discovers ~158 semantic micro-clusters with normalized Shannon-entropy **convergence scores** and 4-venue spectral bars to distinguish cross-venue hotspots from venue-exclusive frontiers.
 - **Pluggable Layout & Embedding Pipeline:** Build with zero-dependency `--layout hash`, lightweight CPU `--layout tfidf-umap`, or GPU-accelerated `--layout neural-umap` (`BAAI/bge-small-en-v1.5` with content-addressed incremental `.npz` vector caching).
-- **NeurIPS Research Question Explorer:** Browse 882 shared research questions with checked cross-paper consensus, disagreements, and open gaps.
 
 ## Quickstart
 
@@ -123,9 +122,11 @@ make typecheck   # strict mypy typechecking
 
 ## Data Sources & Attribution
 
-- **NeurIPS 2026:** [Jay Alammar's NeurIPS 2026 guide](https://jalammar.github.io/neurips_2026/index.html) and public data exports.
+All four venues are ingested directly from their official 2026 public conference portals:
+
+- **NeurIPS 2026:** [Official NeurIPS 2026 virtual conference](https://neurips.cc/virtual/2026/papers.html) paper and abstract feeds (main conference, evaluations & datasets track, and position paper track).
 - **ICLR 2026:** [Official ICLR 2026 virtual conference](https://iclr.cc/virtual/2026/papers.html) paper and abstract feeds.
 - **ICML 2026:** [PMLR Volume 306](https://proceedings.mlr.press/v306/) index and BibTeX bibliography.
-- **CVPR 2026:** [IEEE/CVF Open Access CVPR 2026](https://openaccess.thecvf.com/CVPR2026?day=all) proceedings (and arXiv / CVF abstract pages).
+- **CVPR 2026:** [IEEE/CVF Open Access CVPR 2026](https://openaccess.thecvf.com/CVPR2026?day=all) proceedings (plus arXiv / CVF abstract pages).
 
-> **Data licensing note:** This repository contains source code only (MIT licensed). Upstream conference metadata and abstracts belong to their respective authors, publishers, and curators. The NeurIPS 2026 guide states that no reuse license has been set—do not redistribute its downloaded exports without the creator's permission.
+> **Data licensing note:** This repository contains MIT-licensed source code only. Downloaded paper metadata and abstracts belong to their respective authors and publishers.
