@@ -55,6 +55,12 @@ const state = {
     selected: "",
   },
   saved: new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]")),
+  flight: {
+    trail: [],
+    visitedClusters: new Set(),
+    dimUnvisited: false,
+    wormhole: null,
+  },
   currentPaper: null,
   refreshTimer: null,
 };
@@ -101,10 +107,15 @@ function selectClusterOnMap(clusterId) {
   state.paper.clusterId = clusterId;
   state.paper.category = "";
   state.paper.page = 1;
+  state.flight.visitedClusters.add(clusterId);
+  const trail = state.flight.trail;
+  if (trail[trail.length - 1] !== clusterId) {
+    trail.push(clusterId);
+  }
   if (state.view !== "papers") {
     navigate("papers");
   } else {
-    loadPapers({ fitMap: true });
+    loadPapers({ fitMap: true, useWarp: true });
   }
 }
 
@@ -165,7 +176,7 @@ async function loadMetaAndClusters() {
   }
 }
 
-async function loadPapers({ fitMap = false } = {}) {
+async function loadPapers({ fitMap = false, useWarp = false } = {}) {
   if (!state.meta) return;
   const token = ++paperRequest;
   $("#paperResults").innerHTML =
@@ -175,7 +186,7 @@ async function loadPapers({ fitMap = false } = {}) {
     state.paper.total = 0;
     state.paper.items = [];
     renderCurrentPapers();
-    updateMapMatches({ fitMap });
+    updateMapMatches({ fitMap, useWarp });
     return;
   }
 
@@ -186,7 +197,7 @@ async function loadPapers({ fitMap = false } = {}) {
     state.paper.items = data.items;
     renderCurrentPapers();
     $("#paperResults").scrollTop = 0;
-    updateMapMatches({ fitMap });
+    updateMapMatches({ fitMap, useWarp });
   } catch (error) {
     if (token === paperRequest) {
       $("#paperResults").innerHTML = `<div class="empty-state"><strong>Search unavailable</strong><p>${esc(error.message)}</p></div>`;
@@ -344,7 +355,7 @@ async function ensureMap({ fitAfterLoad = false } = {}) {
   }
 }
 
-async function updateMapMatches({ fitMap = false } = {}) {
+async function updateMapMatches({ fitMap = false, useWarp = false } = {}) {
   if (!state.mapReady) return;
   const token = ++mapRequest;
   const params = paperQueryParams();
@@ -359,7 +370,7 @@ async function updateMapMatches({ fitMap = false } = {}) {
   if (!state.paper.q && !state.paper.savedOnly) {
     state.mapMatches = null;
     mapController.render();
-    if (fitMap) mapController.fitActiveFilter();
+    if (fitMap) mapController.fitActiveFilter({ useWarp });
     return;
   }
   try {
@@ -367,7 +378,7 @@ async function updateMapMatches({ fitMap = false } = {}) {
     if (token !== mapRequest) return;
     state.mapMatches = new Set(data.ids);
     mapController.render();
-    if (fitMap) mapController.fitActiveFilter();
+    if (fitMap) mapController.fitActiveFilter({ useWarp });
   } catch {
     state.mapMatches = null;
     mapController.render();
