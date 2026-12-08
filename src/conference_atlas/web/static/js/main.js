@@ -4,6 +4,7 @@
  */
 
 import { $, $$, api, currentParams, debounce, esc, setRoute, toast } from "./api.js";
+import { FlightController } from "./flight.js";
 import { PaperMapController } from "./map.js";
 import {
   renderClustersView,
@@ -68,12 +69,31 @@ const state = {
 const mapController = new PaperMapController(state, {
   onSelectPaper: (paperId) => openPaper(paperId),
   onSelectCategory: (category) => {
+    flightController.pauseAutopilot();
     state.paper.category = state.paper.category === category ? "" : category;
     state.paper.clusterId = null;
     state.paper.page = 1;
+    flightController.render();
     loadPapers({ fitMap: true });
   },
-  onSelectCluster: (clusterId) => selectClusterOnMap(clusterId),
+  onSelectCluster: (clusterId) => {
+    flightController.pauseAutopilot();
+    selectClusterOnMap(clusterId);
+  },
+  onManualInteraction: () => flightController.pauseAutopilot(),
+});
+
+const flightController = new FlightController(state, mapController, {
+  onOrbitCluster: (clusterId) => {
+    state.paper.clusterId = clusterId;
+    state.paper.category = "";
+    state.paper.page = 1;
+    if (state.view !== "papers") {
+      navigate("papers");
+    } else {
+      loadPapers({ fitMap: true, useWarp: true });
+    }
+  },
 });
 
 let paperRequest = 0;
@@ -104,19 +124,7 @@ function questionQueryParams() {
 }
 
 function selectClusterOnMap(clusterId) {
-  state.paper.clusterId = clusterId;
-  state.paper.category = "";
-  state.paper.page = 1;
-  state.flight.visitedClusters.add(clusterId);
-  const trail = state.flight.trail;
-  if (trail[trail.length - 1] !== clusterId) {
-    trail.push(clusterId);
-  }
-  if (state.view !== "papers") {
-    navigate("papers");
-  } else {
-    loadPapers({ fitMap: true, useWarp: true });
-  }
+  flightController.jumpTo(clusterId);
 }
 
 function navigate(view, { route = true, fitMap = false } = {}) {
@@ -171,6 +179,7 @@ async function loadMetaAndClusters() {
     });
     renderOverviewHotspots(state, selectClusterOnMap);
     mapController.updateLegend();
+    flightController.render();
   } catch (error) {
     toast(`Could not load database: ${error.message}`);
   }
@@ -262,6 +271,7 @@ async function openPaper(id) {
     const paper = await api(`/api/paper?id=${encodeURIComponent(id)}`);
     if (token !== paperDetailRequest) return;
     state.currentPaper = paper;
+    flightController.recordPaperVenue(paper.conference);
     mapController.render(); // Illuminates semantic neighbor constellation arcs!
     renderPaperDrawer(paper, state, {
       onClose: closeDrawer,
@@ -464,8 +474,10 @@ function bindEvents() {
   };
 
   $("#clearClusterBtn").onclick = () => {
+    flightController.pauseAutopilot();
     state.paper.clusterId = null;
     state.paper.page = 1;
+    flightController.render();
     loadPapers({ fitMap: true });
   };
 
@@ -551,11 +563,12 @@ function bindEvents() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && $("#paperDrawer").classList.contains("open")) {
       closeDrawer();
+      return;
     }
-    if (
-      event.key === "/" &&
-      !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)
-    ) {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+      return;
+    }
+    if (event.key === "/") {
       event.preventDefault();
       if (state.view === "clusters") {
         $("#clusterSearch").focus();
@@ -564,6 +577,29 @@ function bindEvents() {
       } else {
         navigate("papers");
         $("#paperSearch").focus();
+      }
+      return;
+    }
+    // Space Flight keyboard controls on Observatory view
+    if (state.view === "papers" && state.clusters.length > 0 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const k = event.key.toLowerCase();
+      if (k === "j") {
+        event.preventDefault();
+        flightController.pauseAutopilot();
+        flightController.jumpNearestUnvisited();
+      } else if (k === "r") {
+        event.preventDefault();
+        flightController.pauseAutopilot();
+        flightController.jumpRandom();
+      } else if (event.key === "[") {
+        event.preventDefault();
+        flightController.back();
+      } else if (event.key === "]") {
+        event.preventDefault();
+        flightController.forward();
+      } else if (k === "p") {
+        event.preventDefault();
+        flightController.toggleAutopilot();
       }
     }
   });
