@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from conference_atlas.domain.models import (
     BuildReport,
+    ClusterLink,
     ClusterRecord,
     FeedSpec,
     PaperQuery,
@@ -25,6 +26,7 @@ __all__ = [
     "CATEGORIES",
     "CATEGORY_CENTERS",
     "BuildReport",
+    "ClusterLink",
     "ClusterRecord",
     "FeedSpec",
     "PaperQuery",

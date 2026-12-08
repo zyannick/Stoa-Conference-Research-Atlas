@@ -219,7 +219,7 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     print(f"Updated:    {stats['updated_at']}")
     print(f"Layout:     {layout['method']} ({layout['model']})")
     print(f"Papers:     {stats['total_papers']:,}")
-    print(f"Clusters:   {stats['clusters']:,}")
+    print(f"Clusters:   {stats['clusters']:,} ({stats['cluster_links']:,} graph links)")
     print(f"Questions:  {stats['questions']:,}")
     print(f"Neighbors:  {stats['neighbors']:,}")
     print("\nBy venue:")

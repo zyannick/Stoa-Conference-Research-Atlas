@@ -84,6 +84,12 @@ class ServerAPITests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("clusters", json.loads(body))
 
+        # Cluster path validation: 400 on missing/invalid params, 404 on unknown clusters
+        bad_path_status, _, _ = self._request("/api/clusters/path?from=abc&to=1")
+        self.assertEqual(bad_path_status, 400)
+        missing_path_status, _, _ = self._request("/api/clusters/path?from=0&to=1")
+        self.assertEqual(missing_path_status, 404)
+
         status, _, body = self._request("/api/papers?conference=CVPR&q=Fisheye")
         self.assertEqual(status, 200)
         payload = json.loads(body)

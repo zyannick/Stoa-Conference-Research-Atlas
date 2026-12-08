@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import contextlib
+import heapq
 import json
 import re
 import sqlite3
+from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -147,20 +149,133 @@ class AtlasRepository:
             "total": sum(item["count"] for item in counts),
         }
 
-    def get_clusters(self) -> list[dict[str, Any]]:
-        """Return all discovered semantic micro-clusters with venue splits and convergence."""
+    def get_clusters(self, *, max_neighbors: int = 6) -> list[dict[str, Any]]:
+        """Return all discovered semantic micro-clusters with venue splits, convergence, and jump gates."""
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT id, label, keywords, category, paper_count, "
                 "venue_counts_json, convergence, x, y "
                 "FROM clusters ORDER BY paper_count DESC"
             ).fetchall()
+            link_rows = conn.execute(
+                "SELECT cl.source_cluster_id, cl.target_cluster_id, cl.similarity, "
+                "c.label, c.x, c.y, c.paper_count "
+                "FROM cluster_links cl JOIN clusters c ON c.id = cl.target_cluster_id "
+                "WHERE cl.rank <= ? ORDER BY cl.source_cluster_id, cl.rank ASC",
+                (max_neighbors,),
+            ).fetchall()
+
+        neighbors_by_source: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for link in link_rows:
+            neighbors_by_source[int(link["source_cluster_id"])].append(
+                {
+                    "id": int(link["target_cluster_id"]),
+                    "label": str(link["label"]),
+                    "similarity": float(link["similarity"]),
+                    "x": float(link["x"]),
+                    "y": float(link["y"]),
+                    "paper_count": int(link["paper_count"]),
+                }
+            )
+
         result: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
             item["venue_counts"] = json.loads(item.pop("venue_counts_json") or "{}")
+            item["neighbors"] = neighbors_by_source.get(int(item["id"]), [])
             result.append(item)
         return result
+
+    def find_cluster_path(self, source_id: int, target_id: int) -> dict[str, Any] | None:
+        """Compute the smoothest semantic path between two clusters via Dijkstra over cluster_links."""
+        with self._connect() as conn:
+            cluster_rows = conn.execute(
+                "SELECT id, label, keywords, category, paper_count, "
+                "venue_counts_json, convergence, x, y FROM clusters"
+            ).fetchall()
+            link_rows = conn.execute(
+                "SELECT source_cluster_id, target_cluster_id, similarity FROM cluster_links"
+            ).fetchall()
+
+        clusters_by_id: dict[int, dict[str, Any]] = {}
+        for row in cluster_rows:
+            item = dict(row)
+            item["venue_counts"] = json.loads(item.pop("venue_counts_json") or "{}")
+            clusters_by_id[int(item["id"])] = item
+
+        if source_id not in clusters_by_id or target_id not in clusters_by_id:
+            return None
+
+        if source_id == target_id:
+            only = {**clusters_by_id[source_id], "edge_similarity": None}
+            return {
+                "from": source_id,
+                "to": target_id,
+                "hops": [only],
+                "total_hops": 0,
+                "avg_similarity": 1.0,
+            }
+
+        # Build symmetrized adjacency list using the strongest similarity between each pair
+        adj: dict[int, dict[int, float]] = defaultdict(dict)
+        for row in link_rows:
+            u = int(row["source_cluster_id"])
+            v = int(row["target_cluster_id"])
+            sim = float(row["similarity"])
+            if sim > adj[u].get(v, -2.0):
+                adj[u][v] = sim
+            if sim > adj[v].get(u, -2.0):
+                adj[v][u] = sim
+
+        # Dijkstra minimizing (1 - sim)^2 so smooth multi-hop bridges beat weak single jumps
+        dist: dict[int, float] = {source_id: 0.0}
+        prev: dict[int, tuple[int, float]] = {}
+        heap: list[tuple[float, int]] = [(0.0, source_id)]
+
+        while heap:
+            cur_cost, node = heapq.heappop(heap)
+            if node == target_id:
+                break
+            if cur_cost > dist.get(node, float("inf")):
+                continue
+            for nxt, sim in adj.get(node, {}).items():
+                clamped = max(-1.0, min(1.0, sim))
+                step_cost = (1.0 - clamped) ** 2 + 1e-6
+                cand_cost = cur_cost + step_cost
+                if cand_cost < dist.get(nxt, float("inf")):
+                    dist[nxt] = cand_cost
+                    prev[nxt] = (node, sim)
+                    heapq.heappush(heap, (cand_cost, nxt))
+
+        if target_id not in prev:
+            return None
+
+        # Reconstruct path from source_id -> target_id
+        chain: list[tuple[int, float | None]] = []
+        cursor = target_id
+        while cursor != source_id:
+            parent_id, edge_sim = prev[cursor]
+            chain.append((cursor, edge_sim))
+            cursor = parent_id
+        chain.append((source_id, None))
+        chain.reverse()
+
+        hops: list[dict[str, Any]] = []
+        edge_sims: list[float] = []
+        for cid, hop_sim in chain:
+            hop = {**clusters_by_id[cid], "edge_similarity": hop_sim}
+            hops.append(hop)
+            if hop_sim is not None:
+                edge_sims.append(hop_sim)
+
+        avg_sim = round(sum(edge_sims) / len(edge_sims), 4) if edge_sims else 1.0
+        return {
+            "from": source_id,
+            "to": target_id,
+            "hops": hops,
+            "total_hops": len(edge_sims),
+            "avg_similarity": avg_sim,
+        }
 
     def get_map_points(self) -> list[list[Any]]:
         """Return compact coordinate tuples [id, title, conference, category, x, y, cluster_id]."""
@@ -384,6 +499,9 @@ class AtlasRepository:
             neighbor_count = int(
                 conn.execute("SELECT COUNT(*) FROM paper_neighbors").fetchone()[0]
             )
+            cluster_link_count = int(
+                conn.execute("SELECT COUNT(*) FROM cluster_links").fetchone()[0]
+            )
         return {
             "db_path": str(self.db_path),
             "db_bytes": self.db_path.stat().st_size,
@@ -392,6 +510,7 @@ class AtlasRepository:
             "total_papers": meta["total"],
             "questions": meta["questions"],
             "clusters": meta["clusters"],
+            "cluster_links": cluster_link_count,
             "neighbors": neighbor_count,
             "counts": meta["counts"],
             "categories": categories,

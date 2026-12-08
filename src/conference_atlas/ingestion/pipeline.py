@@ -11,7 +11,13 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from conference_atlas.domain.models import BuildReport, ClusterRecord, PaperRecord, QuestionRecord
+from conference_atlas.domain.models import (
+    BuildReport,
+    ClusterLink,
+    ClusterRecord,
+    PaperRecord,
+    QuestionRecord,
+)
 from conference_atlas.domain.taxonomy import classify_paper
 from conference_atlas.ingestion.fetcher import FeedFetcher
 from conference_atlas.ingestion.layout import (
@@ -117,6 +123,19 @@ def _insert_clusters(
             )
             for c in clusters
         ],
+    )
+
+
+def _insert_cluster_links(
+    conn: sqlite3.Connection,
+    links: Sequence[ClusterLink],
+) -> None:
+    if not links:
+        return
+    conn.executemany(
+        "INSERT OR REPLACE INTO cluster_links(source_cluster_id, target_cluster_id, similarity, rank) "
+        "VALUES (?,?,?,?)",
+        [(link.source_id, link.target_id, link.similarity, link.rank) for link in links],
     )
 
 
@@ -247,6 +266,7 @@ def build_database(
             layout_result.cluster_assignments,
         )
         _insert_clusters(conn, layout_result.clusters)
+        _insert_cluster_links(conn, layout_result.cluster_links)
         _insert_neighbors(conn, layout_result.neighbors)
         for question in all_questions:
             _insert_question(conn, question)
@@ -276,13 +296,14 @@ def build_database(
     duration = round(time.monotonic() - started, 3)
     db_bytes = db_path.stat().st_size
     LOGGER.info(
-        "Database ready at %s (%.1f MiB, %d papers, layout=%s/%s, %d clusters, %d neighbors, %.2fs)",
+        "Database ready at %s (%.1f MiB, %d papers, layout=%s/%s, %d clusters, %d cluster links, %d neighbors, %.2fs)",
         db_path,
         db_bytes / 1_048_576,
         len(papers),
         layout_result.method,
         layout_result.model,
         len(layout_result.clusters),
+        len(layout_result.cluster_links),
         len(layout_result.neighbors),
         duration,
     )
@@ -296,4 +317,5 @@ def build_database(
         layout_model=layout_result.model,
         neighbor_count=len(layout_result.neighbors),
         cluster_count=len(layout_result.clusters),
+        cluster_link_count=len(layout_result.cluster_links),
     )

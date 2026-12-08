@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 
 SCHEMA_SQL = """
 CREATE TABLE papers (
@@ -47,6 +47,14 @@ CREATE TABLE clusters (
     convergence REAL NOT NULL,
     x REAL NOT NULL,
     y REAL NOT NULL
+);
+
+CREATE TABLE cluster_links (
+    source_cluster_id INTEGER NOT NULL,
+    target_cluster_id INTEGER NOT NULL,
+    similarity REAL NOT NULL,
+    rank INTEGER NOT NULL,
+    PRIMARY KEY (source_cluster_id, rank)
 );
 
 CREATE TABLE paper_neighbors (
@@ -95,6 +103,7 @@ CREATE INDEX papers_conference_idx ON papers(conference);
 CREATE INDEX papers_category_idx ON papers(category);
 CREATE INDEX papers_cluster_idx ON papers(cluster_id);
 CREATE INDEX papers_category_conference_idx ON papers(category, conference);
+CREATE INDEX cluster_links_source_idx ON cluster_links(source_cluster_id);
 CREATE INDEX paper_neighbors_paper_idx ON paper_neighbors(paper_id);
 CREATE INDEX questions_category_idx ON questions(category);
 CREATE INDEX questions_status_idx ON questions(status);
