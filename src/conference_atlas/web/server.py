@@ -167,6 +167,22 @@ class AtlasHTTPHandler(SimpleHTTPRequestHandler):
             if route == "/api/clusters":
                 return self._send_json({"clusters": self.app.repository.get_clusters()})
 
+            if route == "/api/clusters/path":
+                src_id = _safe_optional_int(args.get("from"))
+                dst_id = _safe_optional_int(args.get("to"))
+                if src_id is None or dst_id is None or src_id < 0 or dst_id < 0:
+                    return self._send_json(
+                        {"error": "Parameters 'from' and 'to' must be non-negative cluster IDs"},
+                        HTTPStatus.BAD_REQUEST,
+                    )
+                path_result = self.app.repository.find_cluster_path(src_id, dst_id)
+                if path_result is None:
+                    return self._send_json(
+                        {"error": "Cluster path not found"},
+                        HTTPStatus.NOT_FOUND,
+                    )
+                return self._send_json(path_result)
+
             if route == "/api/map":
                 return self._send_json({"points": self.app.repository.get_map_points()})
 

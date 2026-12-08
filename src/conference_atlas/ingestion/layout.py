@@ -21,7 +21,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from conference_atlas.domain.models import ClusterRecord, PaperRecord
+from conference_atlas.domain.models import ClusterLink, ClusterRecord, PaperRecord
 from conference_atlas.domain.taxonomy import CATEGORY_CENTERS, compute_map_position
 
 LOGGER = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ LOGGER = logging.getLogger(__name__)
 VALID_LAYOUTS = ("hash", "tfidf-umap", "neural-umap")
 DEFAULT_NEURAL_MODEL = "BAAI/bge-small-en-v1.5"
 DEFAULT_TOP_K_NEIGHBORS = 6
+DEFAULT_TOP_K_CLUSTER_LINKS = 8
 
 # Domain-generic boilerplate tokens suppressed during c-TF-IDF cluster naming so labels
 # surface concrete research themes rather than "Deep Learning Method".
@@ -156,6 +157,7 @@ class LayoutResult:
     category_centers: dict[str, tuple[float, float]]
     clusters: list[ClusterRecord] = field(default_factory=list)
     cluster_assignments: dict[str, int] = field(default_factory=dict)
+    cluster_links: list[ClusterLink] = field(default_factory=list)
 
 
 def build_paper_text(paper: PaperRecord) -> str:
@@ -264,6 +266,88 @@ def compute_category_centers(
     return centers
 
 
+def compute_cluster_links(
+    centroids: Any,
+    *,
+    top_k: int = DEFAULT_TOP_K_CLUSTER_LINKS,
+) -> list[ClusterLink]:
+    """Build a connected k-NN cosine similarity graph over L2-normalized cluster centroids."""
+    import numpy as np
+
+    mat = np.asarray(centroids, dtype=np.float32)
+    k_clusters = int(mat.shape[0]) if mat.ndim == 2 else 0
+    if k_clusters < 2 or top_k <= 0:
+        return []
+
+    norms = np.linalg.norm(mat, axis=1, keepdims=True)
+    norms = np.where(norms > 0, norms, 1.0)
+    unit = mat / norms
+
+    sims = unit @ unit.T
+    np.fill_diagonal(sims, -np.inf)
+
+    eff_k = min(top_k, k_clusters - 1)
+    adj: dict[int, dict[int, float]] = {i: {} for i in range(k_clusters)}
+    for src in range(k_clusters):
+        row = sims[src]
+        top_idx = np.argsort(row)[::-1][:eff_k]
+        for dst in top_idx:
+            score = float(row[int(dst)])
+            if np.isfinite(score):
+                adj[src][int(dst)] = round(score, 4)
+
+    # Ensure undirected graph connectivity via Union-Find so any two clusters have a path.
+    parent = list(range(k_clusters))
+
+    def _find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: int, b: int) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for src, nbrs in adj.items():
+        for dst in nbrs:
+            _union(src, dst)
+
+    while len({_find(i) for i in range(k_clusters)}) > 1:
+        best_sim = -math.inf
+        best_pair: tuple[int, int] | None = None
+        for i in range(k_clusters):
+            ri = _find(i)
+            for j in range(i + 1, k_clusters):
+                if _find(j) != ri:
+                    score = float(sims[i, j])
+                    if score > best_sim:
+                        best_sim = score
+                        best_pair = (i, j)
+        if best_pair is None or not math.isfinite(best_sim):
+            break
+        u, v = best_pair
+        rounded = round(best_sim, 4)
+        adj[u][v] = rounded
+        adj[v][u] = rounded
+        _union(u, v)
+
+    links: list[ClusterLink] = []
+    for src in range(k_clusters):
+        ordered_nbrs = sorted(adj[src].items(), key=lambda pair: (-pair[1], pair[0]))
+        for rank, (dst, score) in enumerate(ordered_nbrs, start=1):
+            links.append(
+                ClusterLink(
+                    source_id=src,
+                    target_id=dst,
+                    similarity=score,
+                    rank=rank,
+                )
+            )
+    return links
+
+
 def compute_semantic_clusters(
     papers: Sequence[PaperRecord],
     categories: Sequence[str],
@@ -271,15 +355,15 @@ def compute_semantic_clusters(
     vectors: Any,
     *,
     random_state: int = 42,
-) -> tuple[list[ClusterRecord], dict[str, int]]:
-    """Discover cross-conference micro-clusters and auto-label them with c-TF-IDF."""
+) -> tuple[list[ClusterRecord], dict[str, int], list[ClusterLink]]:
+    """Discover cross-conference micro-clusters, c-TF-IDF labels, and centroid link graph."""
     import numpy as np
     from sklearn.cluster import MiniBatchKMeans
     from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
     n = len(papers)
     if n < 6:
-        return [], {}
+        return [], {}, []
 
     n_clusters = min(160, max(2, round(math.sqrt(n))))
     if n < 40:
@@ -331,8 +415,12 @@ def compute_semantic_clusters(
     clusters: list[ClusterRecord] = []
     assignments: dict[str, int] = {}
 
+    vec_mat = np.asarray(vectors, dtype=np.float32)
+    centroids = np.empty((len(ordered_raw_ids), vec_mat.shape[1]), dtype=np.float32)
+
     for new_cid, raw_cid in enumerate(ordered_raw_ids):
         member_indices = members_by_cluster[raw_cid]
+        centroids[new_cid] = vec_mat[member_indices].mean(axis=0)
         for idx in member_indices:
             assignments[papers[idx].id] = new_cid
 
@@ -389,7 +477,8 @@ def compute_semantic_clusters(
             )
         )
 
-    return clusters, assignments
+    cluster_links = compute_cluster_links(centroids)
+    return clusters, assignments, cluster_links
 
 
 def compute_cross_conference_neighbors(
@@ -595,7 +684,7 @@ class TfidfUmapLayoutEngine(LayoutEngine):
             random_state=self.random_state,
         )
 
-        clusters, assignments = compute_semantic_clusters(
+        clusters, assignments, cluster_links = compute_semantic_clusters(
             papers,
             categories,
             coords_list,
@@ -620,6 +709,7 @@ class TfidfUmapLayoutEngine(LayoutEngine):
             category_centers=centers,
             clusters=clusters,
             cluster_assignments=assignments,
+            cluster_links=cluster_links,
         )
 
 
@@ -758,7 +848,7 @@ class NeuralUmapLayoutEngine(LayoutEngine):
             random_state=self.random_state,
         )
 
-        clusters, assignments = compute_semantic_clusters(
+        clusters, assignments, cluster_links = compute_semantic_clusters(
             papers,
             categories,
             coords_list,
@@ -784,6 +874,7 @@ class NeuralUmapLayoutEngine(LayoutEngine):
             category_centers=centers,
             clusters=clusters,
             cluster_assignments=assignments,
+            cluster_links=cluster_links,
         )
 
 

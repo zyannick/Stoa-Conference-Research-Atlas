@@ -97,6 +97,16 @@ class ClusterRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class ClusterLink:
+    """Directed edge between two micro-clusters weighted by centroid cosine similarity."""
+
+    source_id: int
+    target_id: int
+    similarity: float
+    rank: int
+
+
+@dataclass(frozen=True, slots=True)
 class PaperQuery:
     """Validated query parameters for paper search, map filtering, and CSV export."""
 
@@ -134,6 +144,7 @@ class BuildReport:
     layout_model: str = "blake2b-disc"
     neighbor_count: int = 0
     cluster_count: int = 0
+    cluster_link_count: int = 0
 
     @property
     def total_papers(self) -> int:

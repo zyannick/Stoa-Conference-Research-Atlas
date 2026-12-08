@@ -8,7 +8,7 @@ import unittest
 from collections.abc import Sequence
 from pathlib import Path
 
-from conference_atlas.domain.models import ClusterRecord, PaperRecord
+from conference_atlas.domain.models import ClusterLink, ClusterRecord, PaperRecord
 from conference_atlas.ingestion.layout import (
     EmbeddingCache,
     HashLayoutEngine,
@@ -19,6 +19,7 @@ from conference_atlas.ingestion.layout import (
     TfidfUmapLayoutEngine,
     build_paper_text,
     compute_category_centers,
+    compute_cluster_links,
     compute_cross_conference_neighbors,
     compute_venue_convergence,
     content_hash,
@@ -62,17 +63,48 @@ class _StubSemanticLayoutEngine(LayoutEngine):
         clusters = [
             ClusterRecord(
                 id=0,
-                label="Reasoning · Gaussian Splatting",
-                keywords="Reasoning, Gaussian Splatting",
+                label="Reasoning · Language",
+                keywords="Reasoning, Language",
                 category=categories[0],
-                paper_count=len(papers),
-                venue_counts={"NeurIPS": 2, "ICLR": 1, "ICML": 1, "CVPR": 2},
-                convergence=0.96,
-                x=0.4,
+                paper_count=2,
+                venue_counts={"NeurIPS": 2},
+                convergence=0.0,
+                x=0.2,
+                y=0.3,
+            ),
+            ClusterRecord(
+                id=1,
+                label="Generative · Multimodal",
+                keywords="Generative, Multimodal",
+                category=categories[2 % len(categories)],
+                paper_count=2,
+                venue_counts={"ICLR": 1, "ICML": 1},
+                convergence=0.5,
+                x=0.5,
                 y=0.5,
-            )
+            ),
+            ClusterRecord(
+                id=2,
+                label="3D Vision · Gaussian Splatting",
+                keywords="3D Vision, Gaussian Splatting",
+                category=categories[-1],
+                paper_count=2,
+                venue_counts={"CVPR": 2},
+                convergence=0.0,
+                x=0.8,
+                y=0.7,
+            ),
         ]
-        assignments = {p.id: 0 for p in papers}
+        assignments = {p.id: idx % 3 for idx, p in enumerate(papers)}
+        # 0 -> 1 (0.88) -> 2 (0.86) is much smoother than weak direct edge 0 -> 2 (0.40)
+        cluster_links = [
+            ClusterLink(source_id=0, target_id=1, similarity=0.88, rank=1),
+            ClusterLink(source_id=0, target_id=2, similarity=0.40, rank=2),
+            ClusterLink(source_id=1, target_id=0, similarity=0.88, rank=1),
+            ClusterLink(source_id=1, target_id=2, similarity=0.86, rank=2),
+            ClusterLink(source_id=2, target_id=1, similarity=0.86, rank=1),
+            ClusterLink(source_id=2, target_id=0, similarity=0.40, rank=2),
+        ]
         return LayoutResult(
             method=self.method,
             model="stub/bge-small",
@@ -81,6 +113,7 @@ class _StubSemanticLayoutEngine(LayoutEngine):
             category_centers=centers,
             clusters=clusters,
             cluster_assignments=assignments,
+            cluster_links=cluster_links,
         )
 
 
@@ -160,7 +193,8 @@ class SemanticPipelineIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(report.layout_method, "neural-umap")
         self.assertEqual(report.layout_model, "stub/bge-small")
-        self.assertEqual(report.cluster_count, 1)
+        self.assertEqual(report.cluster_count, 3)
+        self.assertEqual(report.cluster_link_count, 6)
         self.assertGreater(report.neighbor_count, 0)
 
         self.assertAlmostEqual(
@@ -173,12 +207,29 @@ class SemanticPipelineIntegrationTests(unittest.TestCase):
         repo = AtlasRepository(self.db_path)
         meta = repo.get_meta()
         self.assertEqual(meta["layout"], {"method": "neural-umap", "model": "stub/bge-small"})
-        self.assertEqual(meta["clusters"], 1)
+        self.assertEqual(meta["clusters"], 3)
         self.assertIn("Vision & multimodal", meta["category_centers"])
 
         clusters = repo.get_clusters()
-        self.assertEqual(len(clusters), 1)
-        self.assertEqual(clusters[0]["label"], "Reasoning · Gaussian Splatting")
+        self.assertEqual(len(clusters), 3)
+        c0 = next(c for c in clusters if c["id"] == 0)
+        self.assertEqual(c0["label"], "Reasoning · Language")
+        self.assertEqual([n["id"] for n in c0["neighbors"]], [1, 2])
+        self.assertAlmostEqual(c0["neighbors"][0]["similarity"], 0.88, places=4)
+
+        # Dijkstra should pick smooth 2-hop bridge 0 -> 1 -> 2 over weak direct jump 0 -> 2
+        path = repo.find_cluster_path(0, 2)
+        self.assertIsNotNone(path)
+        assert path is not None
+        self.assertEqual([h["id"] for h in path["hops"]], [0, 1, 2])
+        self.assertEqual(path["total_hops"], 2)
+        self.assertAlmostEqual(path["avg_similarity"], 0.87, places=4)
+
+        self_path = repo.find_cluster_path(1, 1)
+        self.assertIsNotNone(self_path)
+        assert self_path is not None
+        self.assertEqual(self_path["total_hops"], 0)
+        self.assertIsNone(repo.find_cluster_path(0, 999))
 
         paper = repo.get_paper("NeurIPS-1001")
         self.assertIsNotNone(paper)
@@ -223,6 +274,32 @@ class SemanticPipelineIntegrationTests(unittest.TestCase):
         a1_nbrs = [n for n in nbrs if n[0] == "A1"]
         self.assertEqual(len(a1_nbrs), 1)
         self.assertEqual(a1_nbrs[0][1], "B1")
+
+        # Verify cluster link graph ensures connectivity even with top_k=1 across 2 pairs
+        centroids = np.asarray(
+            [
+                [1.0, 0.0, 0.0],
+                [0.98, 0.19, 0.0],
+                [0.0, 0.15, 0.99],
+                [0.0, 0.0, 1.0],
+            ],
+            dtype=np.float32,
+        )
+        links = compute_cluster_links(centroids, top_k=1)
+        # Undirected reachability check from node 0 to node 3
+        undirected: dict[int, set[int]] = {i: set() for i in range(4)}
+        for link in links:
+            undirected[link.source_id].add(link.target_id)
+            undirected[link.target_id].add(link.source_id)
+        visited = {0}
+        stack = [0]
+        while stack:
+            cur = stack.pop()
+            for nxt in undirected[cur]:
+                if nxt not in visited:
+                    visited.add(nxt)
+                    stack.append(nxt)
+        self.assertEqual(visited, {0, 1, 2, 3})
 
         # Verify embedding cache roundtrip
         cache = EmbeddingCache(Path(self._tmp.name) / "cache", "BAAI/bge-small-en-v1.5")
