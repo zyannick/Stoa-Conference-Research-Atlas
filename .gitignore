@@ -1,0 +1,31 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated local database, downloaded feeds, embedding caches & staging files
+data/atlas.db
+data/embeddings/
+data/seed/*.gz
+data/seed/*.part
+data/*.part*
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

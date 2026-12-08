@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1424">
+  <meta name="description" content="Atlas Observatory: local semantic UMAP explorer and cross-conference workbench for NeurIPS, ICLR, ICML, and CVPR 2026.">
+  <title>Conference Atlas — Cross-Conference Research Observatory</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand" role="banner">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>Conference <strong>Atlas</strong></span>
+      <span class="brand-year">2026</span>
+    </div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-nav="overview">Overview</button>
+      <button class="nav-link" data-nav="papers">Observatory</button>
+      <button class="nav-link" data-nav="clusters">Clusters</button>
+      <button class="nav-link" data-nav="questions">Questions</button>
+      <button class="nav-link" data-nav="about">About</button>
+    </nav>
+    <button class="header-action" id="headerExplore">Open Observatory <span aria-hidden="true">↗</span></button>
+  </header>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section id="view-overview" class="view active" aria-labelledby="heroTitle">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> THE 2026 CROSS-CONFERENCE OBSERVATORY</div>
+          <h1 id="heroTitle">Where four venues <em>collide.</em></h1>
+          <p class="hero-lede">Explore accepted papers from NeurIPS, ICLR, ICML, and CVPR in a unified neural UMAP galaxy. Discover cross-conference hotspots, inspect semantic neighbor constellations, and trace shared research questions.</p>
+          <div class="hero-actions">
+            <button class="button button-bright" id="heroExplore">Launch Observatory <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="heroClusters">Browse micro-clusters <span aria-hidden="true">→</span></button>
+            <button class="button button-outline" id="heroQuestions">NeurIPS questions <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="hero-foot">
+            <span class="live-dot"></span>
+            <span id="heroLayoutMode">Local semantic index</span>
+            <span class="separator">·</span>
+            <span id="heroUpdated">Loading data…</span>
+          </div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orb orb-a"></div>
+          <div class="orb orb-b"></div>
+          <div class="orb orb-c"></div>
+          <div class="orb orb-d"></div>
+          <div class="orb orb-e"></div>
+          <div class="orb orb-f"></div>
+          <div class="orb orb-g"></div>
+          <div class="visual-center">
+            <span id="heroVenueCount">FOUR VENUES</span>
+            <b id="heroTotal">—</b>
+            <small>papers, connected</small>
+          </div>
+          <div class="visual-tag tag-n">NeurIPS</div>
+          <div class="visual-tag tag-i">ICLR</div>
+          <div class="visual-tag tag-m">ICML</div>
+          <div class="visual-tag tag-c">CVPR</div>
+        </div>
+      </div>
+
+      <div class="overview-body">
+        <div class="section-intro">
+          <div>
+            <p class="kicker">ONE GALAXY, FOUR PROCEEDINGS</p>
+            <h2>Compare frontiers beyond a single venue.</h2>
+          </div>
+          <p>Official conference proceedings sit in one local SQLite + FTS5 index with precomputed neural embeddings, micro-clusters, and cross-venue cosine neighbors.</p>
+        </div>
+        <div class="conference-cards" id="conferenceCards" aria-live="polite"></div>
+
+        <div class="overview-grid">
+          <section class="topic-panel" aria-labelledby="topicTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="kicker">CROSS-CONFERENCE VIEW</p>
+                <h3 id="topicTitle">Where the papers cluster</h3>
+              </div>
+              <span class="panel-note">Click any area to fly there</span>
+            </div>
+            <div class="chart-legend" id="chartLegend"></div>
+            <div id="topicChart" class="topic-chart"></div>
+            <p class="chart-caption">Broad areas provide high-level navigation across all four conferences. Open <strong>Clusters</strong> to explore unsupervised semantic micro-topics discovered directly from neural embeddings.</p>
+          </section>
+
+          <section class="hotspot-panel" aria-labelledby="hotspotTitle">
+            <div class="panel-heading">
+              <div>
+                <p class="kicker">CONVERGENCE RADAR</p>
+                <h3 id="hotspotTitle">Cross-venue hotspots</h3>
+              </div>
+              <button class="inline-link" id="openAllClusters">All <span id="overviewClusterCount">—</span> clusters ↗</button>
+            </div>
+            <p class="hotspot-lede">Micro-clusters with the highest venue entropy — topics simultaneously advancing across NeurIPS, ICLR, ICML, and CVPR.</p>
+            <div id="hotspotList" class="hotspot-list"></div>
+          </section>
+        </div>
+
+        <section class="question-banner" aria-labelledby="spotlightTitle">
+          <div class="question-banner-copy">
+            <p class="kicker">NEURIPS RESEARCH SYNTHESIS</p>
+            <h3 id="spotlightTitle">What are the papers really asking?</h3>
+            <p>Explore <strong id="questionCount">—</strong> questions shared across NeurIPS papers, including checked claims, disagreements, and open gaps.</p>
+          </div>
+          <button class="button button-bright" id="spotlightAction">Open question explorer <span aria-hidden="true">↗</span></button>
+        </section>
+      </div>
+    </section>
+
+    <!-- OBSERVATORY (PAPERS + INTERACTIVE UMAP CONSTELLATION) -->
+    <section id="view-papers" class="view workspace-view" aria-labelledby="papersTitle">
+      <div class="workspace-header">
+        <div>
+          <p class="kicker">ATLAS OBSERVATORY</p>
+          <h1 id="papersTitle">Navigate the research galaxy.</h1>
+          <p>Search titles, authors, and abstracts. Zoom into the UMAP constellation to reveal micro-clusters and glowing cross-conference neighbor arcs.</p>
+        </div>
+        <div class="workspace-count"><b id="papersTotal">—</b><span>matching papers</span></div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="paperSearch" type="search" placeholder="Search papers, authors, abstracts…" aria-label="Search papers">
+          <kbd>/</kbd>
+        </div>
+        <select id="paperCategory" aria-label="Filter by research area">
+          <option value="">All research areas</option>
+        </select>
+        <select id="paperSort" aria-label="Sort papers">
+          <option value="relevance">Best match</option>
+          <option value="title">Title A–Z</option>
+          <option value="conference">Conference</option>
+        </select>
+        <button class="tool-button" id="exportBtn" title="Export current results as CSV">↓ Export CSV</button>
+      </div>
+
+      <div class="filter-line">
+        <div class="filter-left">
+          <div class="conference-tabs" id="conferenceTabs" role="group" aria-label="Conference filter"></div>
+          <div id="activeClusterPill" class="active-cluster-pill" hidden>
+            <span class="cluster-pill-dot"></span>
+            <span id="activeClusterName"></span>
+            <button id="clearClusterBtn" type="button" aria-label="Clear cluster filter">×</button>
+          </div>
+        </div>
+        <button class="saved-filter" id="savedFilter" aria-pressed="false">☆ Saved <span id="savedCount">0</span></button>
+      </div>
+
+      <div class="explorer-layout">
+        <div class="results-pane">
+          <div class="results-head">
+            <span id="resultsLabel">Loading papers…</span>
+            <span class="results-hint">Click a card to illuminate neighbor arcs</span>
+          </div>
+          <div id="paperResults" class="paper-results" aria-live="polite"></div>
+          <div class="pagination">
+            <button id="paperPrev">← Previous</button>
+            <span id="paperPage">Page 1</span>
+            <button id="paperNext">Next →</button>
+          </div>
+        </div>
+
+        <aside class="map-pane" aria-label="Interactive UMAP Observatory">
+          <div class="map-top">
+            <div>
+              <p class="map-kicker" id="mapLayoutBadge">SEMANTIC UMAP</p>
+              <h2>Paper Constellation</h2>
+            </div>
+            <div class="map-top-right">
+              <div class="color-mode-switch" role="group" aria-label="Color map dots by">
+                <button type="button" data-color-mode="conference" class="active">Venue</button>
+                <button type="button" data-color-mode="category">Area</button>
+                <button type="button" data-color-mode="cluster">Cluster</button>
+              </div>
+              <span id="mapCount">Loading map…</span>
+            </div>
+          </div>
+          <div class="map-frame">
+            <canvas id="paperMap" aria-label="Interactive semantic UMAP map of conference papers"></canvas>
+            <div id="mapTooltip" class="map-tooltip" hidden></div>
+            <div class="map-zoom">
+              <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+              <button id="zoomFit" aria-label="Frame matching papers" title="Frame matching papers">◎</button>
+              <button id="zoomReset" aria-label="Reset full galaxy" title="Reset view">⌑</button>
+            </div>
+          </div>
+          <div class="map-bottom">
+            <div class="map-key" id="mapLegend"></div>
+            <span id="mapHint">Scroll to zoom into clusters · Click any label or star</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MICRO-CLUSTERS & CONVERGENCE MATRIX -->
+    <section id="view-clusters" class="view workspace-view" aria-labelledby="clustersTitle">
+      <div class="workspace-header">
+        <div>
+          <p class="kicker">UNSUPERVISED SEMANTIC CLUSTERS</p>
+          <h1 id="clustersTitle">Hotspots &amp; venue frontiers.</h1>
+          <p>Micro-topics discovered directly from neural embeddings and labeled via c-TF-IDF. Spot where all four conferences converge versus venue-specific frontiers.</p>
+        </div>
+        <div class="workspace-count"><b id="clustersTotal">—</b><span>semantic clusters</span></div>
+      </div>
+
+      <div class="toolbar cluster-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="clusterSearch" type="search" placeholder="Filter clusters by topic or keyword…" aria-label="Filter clusters">
+        </div>
+        <select id="clusterCategory" aria-label="Filter clusters by broad area">
+          <option value="">All research areas</option>
+        </select>
+        <div class="cluster-sort-tabs" role="group" aria-label="Sort clusters">
+          <button type="button" data-cluster-sort="size" class="active">Largest</button>
+          <button type="button" data-cluster-sort="convergence">Cross-Venue Hotspots</button>
+          <button type="button" data-cluster-sort="exclusive">Venue Frontiers</button>
+        </div>
+      </div>
+
+      <div id="clustersGrid" class="clusters-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- QUESTIONS -->
+    <section id="view-questions" class="view workspace-view" aria-labelledby="questionsTitle">
+      <div class="workspace-header questions-header">
+        <div>
+          <p class="kicker">THE QUESTION EXPLORER</p>
+          <h1 id="questionsTitle">What is NeurIPS asking?</h1>
+          <p>Research questions shared by at least three papers, with checked answers for the most asked.</p>
+        </div>
+        <div class="workspace-count"><b id="questionsTotal">—</b><span>matching questions</span></div>
+      </div>
+      <div class="toolbar question-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="questionSearch" type="search" placeholder="Search research questions…" aria-label="Search research questions">
+          <kbd>/</kbd>
+        </div>
+        <select id="questionCategory" aria-label="Filter questions by area">
+          <option value="">All question areas</option>
+        </select>
+        <select id="questionStatus" aria-label="Filter questions by answer status">
+          <option value="">Any answer status</option>
+          <option value="verified">Verified</option>
+          <option value="partially_verified">Partly verified</option>
+          <option value="no_consensus">No consensus</option>
+        </select>
+      </div>
+      <div class="question-layout">
+        <div class="question-list-pane">
+          <div id="questionResults" class="question-results" aria-live="polite"></div>
+          <div class="pagination">
+            <button id="questionPrev">← Previous</button>
+            <span id="questionPage">Page 1</span>
+            <button id="questionNext">Next →</button>
+          </div>
+        </div>
+        <div class="question-detail-pane" id="questionDetail">
+          <div class="empty-detail">
+            <span class="empty-symbol">?</span>
+            <h2>Select a question</h2>
+            <p>Open a question to see the papers behind it and, where available, what the papers say together.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="view-about" class="view about-view" aria-labelledby="aboutTitle">
+      <div class="about-hero">
+        <p class="kicker">ABOUT THIS ATLAS</p>
+        <h1 id="aboutTitle">Built for exploration, grounded in sources.</h1>
+        <p>Conference Atlas combines accepted paper records from NeurIPS, ICLR, ICML, and CVPR 2026 in a local SQLite + FTS5 index with neural UMAP coordinates, unsupervised micro-clusters, and precomputed cross-conference semantic neighbors.</p>
+      </div>
+      <div class="about-grid">
+        <div class="about-card">
+          <span>01 / SOURCES</span>
+          <h2>Real conference records</h2>
+          <p>
+            <strong>NeurIPS:</strong> the 2026 guide by Jay Alammar.
+            <strong>ICLR:</strong> official virtual conference feeds (deduplicated across oral/poster sessions).
+            <strong>ICML:</strong> PMLR Volume 306 and its BibTeX bibliography.
+            <strong>CVPR:</strong> official IEEE/CVF Open Access CVPR 2026 proceedings, PDFs, supplemental archives, arXiv links, abstracts, and BibTeX.
+          </p>
+        </div>
+        <div class="about-card">
+          <span>02 / SEMANTIC PIPELINE</span>
+          <h2>Embeddings, UMAP &amp; Micro-Clusters</h2>
+          <p>Papers are embedded from titles, topics, and abstracts/summaries using local SentenceTransformers (or lightweight TF-IDF + SVD), projected to 2D with cosine UMAP, grouped into c-TF-IDF labeled micro-clusters, and linked to exact top-6 cross-conference cosine neighbors.</p>
+        </div>
+        <div class="about-card">
+          <span>03 / REFRESH</span>
+          <h2>Keep the index current</h2>
+          <p>Refresh downloads the configured upstream feeds and rebuilds the SQLite index atomically in a staging file. The app keeps serving the existing index until the swap finishes.</p>
+          <button class="button button-bright" id="refreshBtn">↻ Refresh source data</button>
+          <p class="refresh-status" id="refreshStatus" role="status"></p>
+        </div>
+        <div class="about-card">
+          <span>04 / WORKFLOW</span>
+          <h2>Zero-dependency local runtime</h2>
+          <p>Save papers in browser storage, search across all four venues with match highlighting, inspect glowing cross-conference neighbor arcs, copy BibTeX citations, and export formula-safe CSVs.</p>
+        </div>
+      </div>
+      <div class="about-note">
+        <strong>Source note.</strong> The NeurIPS guide’s data has no reuse licence; treat it as personal local material and ask its creator before redistributing. Paper titles, abstracts, and proceedings metadata belong to their authors and publishers.
+        <a href="https://jalammar.github.io/neurips_2026/index.html" target="_blank" rel="noopener">Original NeurIPS guide ↗</a>
+        · <a href="https://openaccess.thecvf.com/CVPR2026?day=all" target="_blank" rel="noopener">CVF Open Access CVPR 2026 ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="paper-drawer" id="paperDrawer" aria-label="Paper details" aria-hidden="true">
+    <div id="drawerContent"></div>
+  </aside>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <footer class="site-footer">
+    <span>CONFERENCE ATLAS / 2026</span>
+    <span>Cross-conference semantic observatory</span>
+    <span id="footerVenues">NeurIPS · ICLR · ICML · CVPR</span>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "conference-atlas"
+version = "2.0.0"
+description = "Stoa Conference Research Atlas: local-first, zero-dependency cross-conference ML paper observatory (NeurIPS, ICLR, ICML, CVPR 2026)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/zyannick/Stoa-Conference-Research-Atlas"
+Repository = "https://github.com/zyannick/Stoa-Conference-Research-Atlas"
+Issues = "https://github.com/zyannick/Stoa-Conference-Research-Atlas/issues"
+
+[project.optional-dependencies]
+semantic-cpu = [
+  "numpy>=1.26",
+  "scikit-learn>=1.5",
+  "umap-learn>=0.5.6",
+]
+semantic-neural = [
+  "numpy>=1.26",
+  "scikit-learn>=1.5",
+  "sentence-transformers>=3.0",
+  "umap-learn>=0.5.6",
+]
+dev = [
+  "mypy>=1.11",
+  "pytest>=8.3",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+conference-atlas = "conference_atlas.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"conference_atlas.web" = [
+  "static/*.html",
+  "static/*.svg",
+  "static/css/*.css",
+  "static/js/*.js",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501", "RUF001"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+strict = true
+warn_unreachable = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "umap", "umap.*", "sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true
